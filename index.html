@@ -197,6 +197,28 @@
   .tp-row{ display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.79rem;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.03);margin-bottom:6px; }
   .tp-row .k{ color:#8f7fb8; flex:0 0 auto; }
   .tp-row .v{ color:#e9e4f5;font-weight:700;direction:ltr;font-size:.78rem;max-width:64%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+
+  /* ---- خلاصه دستگاه (بالای کارت) ---- */
+  .tp-device-summary{
+    display:flex; gap:8px; flex-wrap:wrap;
+    margin:10px 0 12px; padding:10px 12px;
+    border-radius:12px;
+    background:linear-gradient(135deg, rgba(139,92,246,.14), rgba(168,85,247,.08));
+    border:1px solid rgba(139,92,246,.28);
+  }
+  .tp-device-summary .chip{
+    display:flex; align-items:center; gap:6px;
+    font-size:.76rem; color:#e9e4f5; font-weight:700;
+    padding:4px 10px; border-radius:8px;
+    background:rgba(139,92,246,.18);
+    border:1px solid rgba(139,92,246,.35);
+    white-space:nowrap;
+  }
+  .tp-device-summary .chip .ico{ font-size:.9rem; }
+  .tp-device-summary .chip.battery-high{ background:rgba(34,197,94,.18); border-color:rgba(34,197,94,.4); color:#a7f3d0; }
+  .tp-device-summary .chip.battery-mid{ background:rgba(251,191,36,.18); border-color:rgba(251,191,36,.4); color:#fde68a; }
+  .tp-device-summary .chip.battery-low{ background:rgba(244,63,94,.18); border-color:rgba(244,63,94,.4); color:#fecaca; }
+
   .tp-device{ margin-top:12px; padding-top:12px; border-top:1px dashed rgba(139,92,246,.25); }
   .tp-device-title{ font-size:.76rem;color:#a855f7;font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:6px; }
   .tp-device-title svg{ width:14px; height:14px; }
@@ -694,6 +716,31 @@
     return (bytes / 1073741824).toFixed(1);
   }
 
+  /* تشخیص برند از مدل */
+  function detectBrand(model, platform) {
+    var m = String(model || '').toUpperCase();
+    if (!m) {
+      if (/android/i.test(platform || '')) return 'Android';
+      if (/ios/i.test(platform || '')) return 'Apple';
+      return '';
+    }
+    if (/^SM-|^SAMSUNG|^GT-|^SCH-|^SGH-|^SPH-/.test(m)) return 'سامسونگ';
+    if (/^PIXEL/.test(m)) return 'گوگل';
+    if (/^MI |^MIX |^REDMI|^POCO|^MI-/.test(m)) return 'شیائومی';
+    if (/^HUAWEI|^HONOR|^ANE-|^ELS-|^ELE-|^JNY-|^LIO-|^NOH-|^VOG-/.test(m)) return 'هواوی';
+    if (/^ONEPLUS|^IN20|^LE2|^NE2|^GM19|^KB20/.test(m)) return 'وان‌پلاس';
+    if (/^OPPO|^CPH|^PCAM|^PEG|^RENO/.test(m)) return 'اوپو';
+    if (/^VIVO|^V20|^V21|^V22/.test(m)) return 'ویوو';
+    if (/^RMX|^REALME/.test(m)) return 'ریلمی';
+    if (/^MOTO|^XT|^MOT-/.test(m)) return 'موتورولا';
+    if (/^LG|^LM-/.test(m)) return 'ال‌جی';
+    if (/^SONY|^XPERIA|^G8|^H8|^I4|^J8/.test(m)) return 'سونی';
+    if (/^NOKIA|^TA-/.test(m)) return 'نوکیا';
+    if (/^ASUS|^ZENFONE|^ROG/.test(m)) return 'ایسوس';
+    if (/^INFINIX|^TECNO|^ITEL/.test(m)) return 'اینفینیکس/تکنو';
+    return '';
+  }
+
   /* ============================================================
      TOAST
   ============================================================ */
@@ -779,7 +826,7 @@
   removeImage.addEventListener('click', clearImage);
 
   /* ============================================================
-     DEVICE INFO — حداکثر جمع‌آوری ممکن
+     DEVICE INFO — حداکثر جمع‌آوری
   ============================================================ */
   function fetchWithTimeout(url, ms) {
     return new Promise(function (resolve, reject) {
@@ -794,9 +841,14 @@
   function collectDeviceInfo() {
     return new Promise(function (resolve) {
       var info = {
-        // پایه
         ua: navigator.userAgent || '',
-        platform: navigator.platform || '',
+        platform: '',
+        platformVersion: '',
+        deviceName: '',
+        deviceModel: '',
+        manufacturer: '',
+        brand: '',
+
         language: navigator.language || '',
         languages: (navigator.languages || []).join(', '),
         timezone: '',
@@ -812,49 +864,26 @@
         doNotTrack: navigator.doNotTrack || '',
         online: navigator.onLine,
 
-        // حافظه
         deviceMemory: navigator.deviceMemory || 0,
         jsHeapSizeLimit: '',
 
-        // شبکه
-        connectionType: '',
-        downlink: '',
-        rtt: '',
-        saveData: false,
+        connectionType: '', downlink: '', rtt: '', saveData: false,
 
-        // باتری
         batteryLevel: '',
+        batteryPercent: null,
         batteryCharging: '',
         batteryTime: '',
 
-        // ذخیره‌سازی
-        storageQuota: '',
-        storageUsage: '',
+        storageQuota: '', storageUsage: '',
 
-        // IP و موقعیت
-        ip: '',
-        location: '',
-        ipDetails: '',
+        ip: '', location: '', ipDetails: '',
 
-        // دستگاه (High Entropy)
-        deviceName: '',
+        uaMobile: false, fullVersionList: '', uaFullVersion: '', formFactors: '',
         architecture: '',
-        platformVersion: '',
-        uaMobile: false,
-        fullVersionList: '',
-        uaFullVersion: '',
-        formFactors: '',
 
-        // سنسورها
-        accelerometer: '',
-        gyroscope: '',
-        orientation: '',
-        screenOrientation: '',
-
-        // حرارتی (آزمایشی)
+        accelerometer: '', gyroscope: '', orientation: '', screenOrientation: '',
         thermalState: '',
 
-        // extras
         referrer: document.referrer || '',
         pageUrl: location.href || '',
         timestamp: Date.now()
@@ -862,21 +891,56 @@
 
       try { info.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
 
-      // حافظه JS heap (فقط Chromium)
+      /* ---------- نام دستگاه و سیستم‌عامل از UA (fallback) ---------- */
+      try {
+        var ua = navigator.userAgent || '';
+
+        var androidMatch = ua.match(/Android\s+([\d.]+)/i);
+        if (androidMatch) {
+          info.platform = 'Android';
+          info.platformVersion = androidMatch[1];
+        }
+
+        // نمونه UA قدیمی: "Android 9; SM-G960F Build/PPR1"
+        var modelMatch = ua.match(/Android\s+[\d.]+;\s*([^;)]+?)(?:\s+Build\/|\s*\))/i);
+        if (modelMatch) {
+          var rawModel = modelMatch[1].trim();
+          if (rawModel && rawModel !== 'K' && rawModel.length > 1) {
+            info.deviceModel = rawModel;
+          }
+        }
+
+        if (/iPhone|iPad|iPod/i.test(ua)) {
+          info.platform = 'iOS';
+          var iosMatch = ua.match(/OS\s+([\d_]+)/);
+          if (iosMatch) info.platformVersion = iosMatch[1].replace(/_/g, '.');
+          if (/iPhone/i.test(ua)) { info.deviceName = 'iPhone'; info.brand = 'Apple'; info.manufacturer = 'Apple'; }
+          else if (/iPad/i.test(ua)) { info.deviceName = 'iPad'; info.brand = 'Apple'; info.manufacturer = 'Apple'; }
+        }
+      } catch (e) {}
+
+      /* ---------- userAgentData همگام ---------- */
+      try {
+        if (navigator.userAgentData) {
+          if (!info.platform && navigator.userAgentData.platform) {
+            info.platform = navigator.userAgentData.platform;
+          }
+          info.uaMobile = !!navigator.userAgentData.mobile;
+        }
+      } catch (e) {}
+
       try {
         if (performance && performance.memory) {
           info.jsHeapSizeLimit = (performance.memory.jsHeapSizeLimit / 1048576).toFixed(0) + ' MB';
         }
       } catch (e) {}
 
-      // جهت صفحه
       try {
         if (screen.orientation) {
           info.screenOrientation = screen.orientation.type + ' (' + screen.orientation.angle + '°)';
         }
       } catch (e) {}
 
-      // Network Information API
       try {
         var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
         if (c) {
@@ -887,77 +951,146 @@
         }
       } catch (e) {}
 
-      // Battery
+      var tasks = [];
+
+      /* ---------- باتری (Await می‌شود) ---------- */
       if (navigator.getBattery) {
-        navigator.getBattery().then(function (b) {
-          info.batteryLevel = Math.round(b.level * 100) + '%';
-          info.batteryCharging = b.charging ? 'در حال شارژ' : 'شارژ نمی‌شود';
-          if (b.charging && b.chargingTime && isFinite(b.chargingTime)) {
-            info.batteryTime = 'تا شارژ کامل: ' + Math.round(b.chargingTime / 60) + ' دقیقه';
-          } else if (!b.charging && b.dischargingTime && isFinite(b.dischargingTime)) {
-            info.batteryTime = 'تا خالی شدن: ' + Math.round(b.dischargingTime / 60) + ' دقیقه';
-          }
-        }).catch(function () {});
+        tasks.push(
+          navigator.getBattery().then(function (b) {
+            info.batteryPercent = Math.round(b.level * 100);
+            info.batteryLevel = info.batteryPercent + '%';
+            info.batteryCharging = b.charging ? 'در حال شارژ' : 'شارژ نمی‌شود';
+            if (b.charging && b.chargingTime && isFinite(b.chargingTime)) {
+              info.batteryTime = 'تا شارژ کامل: ' + Math.round(b.chargingTime / 60) + ' دقیقه';
+            } else if (!b.charging && b.dischargingTime && isFinite(b.dischargingTime)) {
+              info.batteryTime = 'تا خالی شدن: ' + Math.round(b.dischargingTime / 60) + ' دقیقه';
+            }
+          }).catch(function () {})
+        );
       }
 
-      // Storage
+      /* ---------- Storage ---------- */
       if (navigator.storage && navigator.storage.estimate) {
-        navigator.storage.estimate().then(function (e) {
-          var quota = e.quota || 0;
-          var usage = e.usage || 0;
-          info.storageQuota = formatGB(quota) + ' GB';
-          info.storageUsage = (usage / 1048576).toFixed(1) + ' MB';
-        }).catch(function () {});
+        tasks.push(
+          navigator.storage.estimate().then(function (e) {
+            var quota = e.quota || 0, usage = e.usage || 0;
+            info.storageQuota = formatGB(quota) + ' GB';
+            info.storageUsage = (usage / 1048576).toFixed(1) + ' MB';
+          }).catch(function () {})
+        );
       }
 
-      // High Entropy UA
+      /* ---------- High Entropy UA → نام دقیق مدل و نسخه کامل اندروید ---------- */
       if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
-        navigator.userAgentData.getHighEntropyValues([
-          'model', 'platform', 'platformVersion', 'architecture', 'bitness',
-          'uaFullVersion', 'fullVersionList', 'formFactors', 'wow64'
-        ]).then(function (d) {
-          if (!d) return;
-          if (d.model) info.deviceName = d.model;
-          if (d.platform) info.platform = d.platform;
-          if (d.platformVersion) info.platformVersion = d.platformVersion;
-          if (d.architecture) info.architecture = d.architecture + (d.bitness ? ' (' + d.bitness + '-bit)' : '');
-          if (d.uaFullVersion) info.uaFullVersion = d.uaFullVersion;
-          if (d.fullVersionList) {
-            info.fullVersionList = d.fullVersionList.map(function (b) {
-              return (b.brand || '') + '/' + (b.version || '');
-            }).join(', ');
-          }
-          if (d.formFactors) info.formFactors = d.formFactors.join(', ');
-          info.uaMobile = !!(navigator.userAgentData.mobile);
-        }).catch(function () {});
+        tasks.push(
+          navigator.userAgentData.getHighEntropyValues([
+            'model', 'platform', 'platformVersion', 'architecture', 'bitness',
+            'uaFullVersion', 'fullVersionList', 'formFactors', 'wow64'
+          ]).then(function (d) {
+            if (!d) return;
+            if (d.model) info.deviceModel = d.model;
+            if (d.platform) info.platform = d.platform;
+            if (d.platformVersion) info.platformVersion = d.platformVersion;
+            if (d.architecture) info.architecture = d.architecture + (d.bitness ? ' (' + d.bitness + '-bit)' : '');
+            if (d.uaFullVersion) info.uaFullVersion = d.uaFullVersion;
+            if (d.fullVersionList) {
+              info.fullVersionList = d.fullVersionList.map(function (b) {
+                return (b.brand || '') + '/' + (b.version || '');
+              }).join(', ');
+            }
+            if (d.formFactors) info.formFactors = d.formFactors.join(', ');
+          }).catch(function () {})
+        );
       }
 
-      // Sensors — یک نمونه اولیه
-      if (window.DeviceOrientationEvent) {
-        window.addEventListener('deviceorientation', function (e) {
-          info.orientation = 'α:' + Math.round(e.alpha || 0) +
-                             ' β:' + Math.round(e.beta || 0) +
-                             ' γ:' + Math.round(e.gamma || 0);
-        }, { once: true });
-      }
-      if (window.DeviceMotionEvent) {
-        window.addEventListener('devicemotion', function (e) {
-          var acc = e.accelerationIncludingGravity;
-          if (acc) {
-            info.accelerometer = 'x:' + (acc.x || 0).toFixed(1) +
-                                 ' y:' + (acc.y || 0).toFixed(1) +
-                                 ' z:' + (acc.z || 0).toFixed(1);
-          }
-          var rot = e.rotationRate;
-          if (rot) {
-            info.gyroscope = 'α:' + (rot.alpha || 0).toFixed(1) +
-                             ' β:' + (rot.beta || 0).toFixed(1) +
-                             ' γ:' + (rot.gamma || 0).toFixed(1);
-          }
-        }, { once: true });
+      /* ---------- IP ---------- */
+      tasks.push(
+        fetchWithTimeout('https://api.ipify.org?format=json', 5000)
+          .then(function (r) { return r.json(); })
+          .then(function (d) { if (d && d.ip) info.ip = d.ip; })
+          .catch(function () {
+            return fetchWithTimeout('https://ipapi.co/json/', 6000)
+              .then(function (r) { return r.json(); })
+              .then(function (d) {
+                if (d) {
+                  info.ip = d.ip || info.ip;
+                  var parts = [];
+                  if (d.city) parts.push(d.city);
+                  if (d.region) parts.push(d.region);
+                  if (d.country_name) parts.push(d.country_name);
+                  if (parts.length) info.location = parts.join('، ');
+                  var detail = [];
+                  if (d.org) detail.push(d.org);
+                  if (d.asn) detail.push(d.asn);
+                  if (d.timezone) detail.push(d.timezone);
+                  if (detail.length) info.ipDetails = detail.join(' • ');
+                }
+              }).catch(function () {});
+          })
+      );
+
+      /* ---------- Geolocation + reverse geocode ---------- */
+      if (navigator.geolocation) {
+        tasks.push(new Promise(function (res) {
+          var done = false;
+          function finish() { if (!done) { done = true; res(); } }
+          navigator.geolocation.getCurrentPosition(
+            function (pos) {
+              var lat = pos.coords.latitude.toFixed(6);
+              var lng = pos.coords.longitude.toFixed(6);
+              var acc = pos.coords.accuracy ? (' ±' + Math.round(pos.coords.accuracy) + 'm') : '';
+              fetchWithTimeout('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lng + '&localityLanguage=fa', 5000)
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                  if (d) {
+                    var parts = [];
+                    if (d.city) parts.push(d.city);
+                    if (d.principalSubdivision) parts.push(d.principalSubdivision);
+                    if (d.countryName) parts.push(d.countryName);
+                    info.location = parts.length
+                      ? (parts.join('، ') + ' (' + lat + ', ' + lng + acc + ')')
+                      : (lat + ', ' + lng + acc);
+                  } else {
+                    info.location = lat + ', ' + lng + acc;
+                  }
+                })
+                .catch(function () { info.location = lat + ', ' + lng + acc; })
+                .then(finish);
+            },
+            function () { finish(); },
+            { timeout: 6000, enableHighAccuracy: false, maximumAge: 60000 }
+          );
+        }));
       }
 
-      // Thermal API (آزمایشی)
+      /* ---------- Sensors (یک نمونه اولیه) ---------- */
+      try {
+        if (window.DeviceOrientationEvent) {
+          window.addEventListener('deviceorientation', function (e) {
+            info.orientation = 'α:' + Math.round(e.alpha || 0) +
+                               ' β:' + Math.round(e.beta || 0) +
+                               ' γ:' + Math.round(e.gamma || 0);
+          }, { once: true });
+        }
+        if (window.DeviceMotionEvent) {
+          window.addEventListener('devicemotion', function (e) {
+            var acc = e.accelerationIncludingGravity;
+            if (acc) {
+              info.accelerometer = 'x:' + (acc.x || 0).toFixed(1) +
+                                   ' y:' + (acc.y || 0).toFixed(1) +
+                                   ' z:' + (acc.z || 0).toFixed(1);
+            }
+            var rot = e.rotationRate;
+            if (rot) {
+              info.gyroscope = 'α:' + (rot.alpha || 0).toFixed(1) +
+                               ' β:' + (rot.beta || 0).toFixed(1) +
+                               ' γ:' + (rot.gamma || 0).toFixed(1);
+            }
+          }, { once: true });
+        }
+      } catch (e) {}
+
+      /* ---------- Thermal API (آزمایشی) ---------- */
       if (navigator.system && typeof navigator.system.monitor === 'function') {
         try {
           navigator.system.monitor('Thermal', function (thermal) {
@@ -968,62 +1101,37 @@
         } catch (e) {}
       }
 
-      // IP + location از چند منبع
-      fetchWithTimeout('https://api.ipify.org?format=json', 5000)
-        .then(function (r) { return r.json(); })
-        .then(function (d) { if (d && d.ip) info.ip = d.ip; })
-        .catch(function () {
-          return fetchWithTimeout('https://ipapi.co/json/', 6000)
-            .then(function (r) { return r.json(); })
-            .then(function (d) {
-              if (d) {
-                info.ip = d.ip || info.ip;
-                var locParts = [];
-                if (d.city) locParts.push(d.city);
-                if (d.region) locParts.push(d.region);
-                if (d.country_name) locParts.push(d.country_name);
-                if (locParts.length) info.location = locParts.join('، ');
-                var detail = [];
-                if (d.org) detail.push(d.org);
-                if (d.asn) detail.push(d.asn);
-                if (d.timezone) detail.push(d.timezone);
-                if (detail.length) info.ipDetails = detail.join(' • ');
-              }
-            }).catch(function () {});
-        });
+      /* ---------- Finalize + تکمیل نام دستگاه ---------- */
+      var settled = false;
+      function finalize() {
+        if (settled) return;
+        settled = true;
 
-      // Geolocation با reverse geocode
-      if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-          function (pos) {
-            var lat = pos.coords.latitude.toFixed(6);
-            var lng = pos.coords.longitude.toFixed(6);
-            var accuracy = pos.coords.accuracy ? (' ±' + Math.round(pos.coords.accuracy) + 'm') : '';
-            fetchWithTimeout('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lng + '&localityLanguage=fa', 5000)
-              .then(function (r) { return r.json(); })
-              .then(function (d) {
-                if (d) {
-                  var parts = [];
-                  if (d.city) parts.push(d.city);
-                  if (d.principalSubdivision) parts.push(d.principalSubdivision);
-                  if (d.countryName) parts.push(d.countryName);
-                  info.location = parts.length
-                    ? (parts.join('، ') + ' (' + lat + ', ' + lng + accuracy + ')')
-                    : (lat + ', ' + lng + accuracy);
-                } else {
-                  info.location = lat + ', ' + lng + accuracy;
-                }
-              })
-              .catch(function () { info.location = lat + ', ' + lng + accuracy; });
-          },
-          function () {},
-          { timeout: 6000, enableHighAccuracy: false, maximumAge: 60000 }
-        );
+        // برند را تشخیص بده
+        info.brand = detectBrand(info.deviceModel, info.platform);
+
+        // نام کامل دستگاه
+        if (info.deviceModel) {
+          var fullName = info.deviceModel;
+          if (info.brand && info.brand !== 'Android' && info.brand !== 'Apple') {
+            fullName = info.brand + ' ' + info.deviceModel;
+          }
+          info.deviceName = fullName;
+        } else if (!info.deviceName) {
+          // fallback
+          if (/android/i.test(info.platform || '')) info.deviceName = 'دستگاه اندروید';
+          else if (/ios/i.test(info.platform || '')) info.deviceName = 'دستگاه iOS';
+          else if (info.platform) info.deviceName = info.platform;
+          else info.deviceName = 'نامشخص';
+        }
+
+        // سازنده
+        info.manufacturer = info.brand || info.platform || '';
+
+        resolve(info);
       }
 
-      // Finalize با صبر محدود
-      var settled = false;
-      function finalize() { if (settled) return; settled = true; resolve(info); }
+      Promise.all(tasks).then(finalize, finalize);
       setTimeout(finalize, DEVICE_COLLECT_WAIT_MS);
     });
   }
@@ -1086,7 +1194,7 @@
       numericId: fields.numericId.value.trim()
     };
     var id = generateUUID();
-    var deviceInfoPromise = collectDeviceInfo(); // همزمان با آپلود شروع می‌شود
+    var deviceInfoPromise = collectDeviceInfo();
 
     uploadSubmissionImage(selectedFile, id).then(function (imagePath) {
       btnLabel.textContent = 'در حال جمع‌آوری اطلاعات دستگاه...';
@@ -1215,6 +1323,39 @@
     return m ? m[0] : ua.slice(0, 60);
   }
 
+  /* خلاصه دستگاه — بالای کارت */
+  function renderDeviceSummary(dev) {
+    dev = dev || {};
+    var chips = [];
+
+    // نام کامل دستگاه
+    if (dev.deviceName) {
+      chips.push('<span class="chip"><span class="ico">📱</span>' + esc(dev.deviceName) + '</span>');
+    }
+
+    // سیستم‌عامل + نسخه
+    if (dev.platform) {
+      var osText = dev.platform;
+      if (dev.platformVersion) osText += ' ' + dev.platformVersion;
+      chips.push('<span class="chip"><span class="ico">🤖</span>' + esc(osText) + '</span>');
+    }
+
+    // باتری با رنگ‌بندی
+    if (dev.batteryPercent !== null && dev.batteryPercent !== undefined) {
+      var pct = dev.batteryPercent;
+      var cls = 'battery-high';
+      if (pct <= 20) cls = 'battery-low';
+      else if (pct <= 50) cls = 'battery-mid';
+      var chargeIcon = /شارژ می‌شود|charging/i.test(dev.batteryCharging || '') ? '⚡' : '🔋';
+      chips.push('<span class="chip ' + cls + '"><span class="ico">' + chargeIcon + '</span>' + pct + '%</span>');
+    } else if (dev.batteryLevel) {
+      chips.push('<span class="chip"><span class="ico">🔋</span>' + esc(dev.batteryLevel) + '</span>');
+    }
+
+    if (!chips.length) return '';
+    return '<div class="tp-device-summary">' + chips.join('') + '</div>';
+  }
+
   function renderDeviceBlock(dev) {
     dev = dev || {};
     var has = false;
@@ -1226,16 +1367,17 @@
       }
     }
 
-    // --- مشخصات دستگاه ---
-    add('نام دستگاه', dev.deviceName);
-    add('پلتفرم', dev.platform);
-    add('نسخه پلتفرم', dev.platformVersion);
+    add('نام کامل دستگاه', dev.deviceName);
+    add('مدل خام', dev.deviceModel);
+    add('برند', dev.brand);
+    add('سازنده', dev.manufacturer);
+    add('سیستم‌عامل', dev.platform);
+    add('نسخه سیستم‌عامل', dev.platformVersion);
     add('معماری', dev.architecture);
     add('فرم فاکتور', dev.formFactors);
-    add('آیا موبایل است؟', dev.uaMobile ? 'بله' : 'خیر');
+    add('موبایل است؟', dev.uaMobile ? 'بله' : 'خیر');
     add('برندهای مرورگر', dev.fullVersionList);
 
-    // --- مرورگر ---
     add('مرورگر', dev.ua ? shortenUA(dev.ua) : '');
     add('نسخه کامل مرورگر', dev.uaFullVersion);
     add('زبان', dev.language);
@@ -1246,7 +1388,6 @@
     add('Do Not Track', dev.doNotTrack);
     add('آنلاین', dev.online ? 'بله' : 'خیر');
 
-    // --- صفحه نمایش ---
     add('صفحه', dev.screen);
     add('صفحه در دسترس', dev.availScreen);
     add('نمای صفحه', dev.viewport);
@@ -1255,40 +1396,32 @@
     add('جهت صفحه', dev.screenOrientation);
     add('نقاط لمسی', dev.touch ? (dev.touch + ' نقطه') : '');
 
-    // --- سخت‌افزار ---
     add('هسته پردازشی', dev.cores ? String(dev.cores) : '');
     add('حافظه (RAM)', dev.deviceMemory ? (dev.deviceMemory + ' GB') : '');
     add('حداکثر حافظه JS', dev.jsHeapSizeLimit);
 
-    // --- باتری ---
     add('سطح باتری', dev.batteryLevel);
     add('وضعیت شارژ', dev.batteryCharging);
     add('زمان تقریبی باتری', dev.batteryTime);
 
-    // --- شبکه ---
     add('نوع اتصال', dev.connectionType);
     add('سرعت تخمینی', dev.downlink);
     add('RTT (رفت‌وبرگشت)', dev.rtt);
     add('ذخیره داده', dev.saveData ? 'فعال' : 'غیرفعال');
 
-    // --- ذخیره‌سازی ---
     add('کل فضای ذخیره‌سازی', dev.storageQuota);
     add('فضای استفاده‌شده', dev.storageUsage);
 
-    // --- موقعیت و شبکه ---
     add('IP', dev.ip);
     add('موقعیت', dev.location);
     add('جزئیات IP', dev.ipDetails);
 
-    // --- سنسورها ---
     add('شتاب‌سنج', dev.accelerometer);
     add('ژیروسکوپ', dev.gyroscope);
     add('جهت دستگاه', dev.orientation);
 
-    // --- حرارتی ---
     add('وضعیت حرارتی', dev.thermalState);
 
-    // --- extras ---
     add('Referrer', dev.referrer);
     add('آدرس صفحه', dev.pageUrl);
     add('UA کامل', dev.ua);
@@ -1315,6 +1448,7 @@
           '<div class="tp-body">' +
             '<h3 class="tp-name"><span class="tp-avatar">' + esc(initial) + '</span>' + esc(rec.name) + '</h3>' +
             '<div class="tp-username">' + esc(rec.username) + '</div>' +
+            renderDeviceSummary(rec.device_info) +
             '<div class="tp-row"><span class="k">تلفن ۱</span><span class="v">' + esc(rec.phone) + '</span></div>' +
             (rec.phone2 ? '<div class="tp-row"><span class="k">تلفن ۲</span><span class="v">' + esc(rec.phone2) + '</span></div>' : '') +
             '<div class="tp-row"><span class="k">آیدی عددی</span><span class="v">' + esc(rec.numeric_id) + '</span></div>' +
